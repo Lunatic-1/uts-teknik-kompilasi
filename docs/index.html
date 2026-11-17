@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lab Teknik Kompilasi — Compiler Mini (Web)</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1>Lab Teknik Kompilasi</h1>
+    <p class="sub">Compiler Mini — versi web (port dari <code>app.py</code>). Seluruh proses kompilasi berjalan di browser, tanpa server.</p>
+  </div>
+  <span class="badge">UTS Teknik Kompilasi</span>
+</header>
+
+<main>
+  <section class="panel editor-panel">
+    <div class="panel-head">
+      <label for="example">Contoh program (data dummy)</label>
+      <select id="example"></select>
+    </div>
+    <textarea id="editor" spellcheck="false" rows="16"></textarea>
+    <div class="btns">
+      <button id="compile" class="btn primary">Kompilasi</button>
+      <button id="clear" class="btn">Bersih</button>
+    </div>
+    <p class="note">Bahasa mini: <code>int</code> / <code>float</code>, penugasan, <code>print(...)</code>, operator <code>+ - * /</code>, unary minus, kurung, komentar <code>//</code>. Ketik kode sendiri atau pilih contoh di atas.</p>
+  </section>
+
+  <section class="panel result-panel">
+    <nav id="tabs" class="tabs"></nav>
+    <pre id="output">(belum dikompilasi)</pre>
+  </section>
+</main>
+
+<footer>
+  <p>Port JavaScript dari <code>app.py</code> (Tkinter) — lexer, parser recursive descent, analisis semantik, three-address code, optimizer, kode target, dan simulator TAC. Hasilnya identik dengan versi desktop untuk contoh yang sama.</p>
+</footer>
+
+<script src="compiler.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
