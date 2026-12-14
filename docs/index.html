@@ -1,45 +1,1388 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-theme="dark">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Lab Teknik Kompilasi — Compiler Mini (Web)</title>
-<link rel="stylesheet" href="style.css">
+<title>Lab Teknik Kompilasi</title>
+<!--
+  Lab Teknik Kompilasi (satu berkas HTML).
+  Pengembangan dari compiler saya sebelumnya (app.py, lalu versi web).
+  Pemeriksaan keamanan di tahap awal idenya dari hasil membandingkan
+  dengan program Nawfal Krisna, kemudian dibuat ulang untuk compiler ini.
+-->
+<style>
+  :root, html[data-theme="dark"] {
+    --bg:#23272e; --panel:#2c313a; --editor:#1d2026; --fg:#d4d8df; --dim:#8b93a1;
+    --border:#3b4252; --button:#353c48; --active:#414959; --err:#e0838c;
+    --warn:#d8a657; --ok:#93c488; --head:#a9c1e8;
+  }
+  html[data-theme="light"] {
+    --bg:#f4f5f7; --panel:#ffffff; --editor:#fbfbfc; --fg:#23272e; --dim:#5b6472;
+    --border:#d5d9e0; --button:#eceef2; --active:#dde3ec; --err:#b3261e;
+    --warn:#9a6a00; --ok:#2e7d32; --head:#2456a6;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+         font-family:"Segoe UI",system-ui,sans-serif; }
+  header { display:flex; justify-content:space-between; align-items:flex-start;
+           gap:16px; padding:20px 24px 12px; flex-wrap:wrap; }
+  header h1 { margin:0; font-size:22px; color:var(--head); }
+  header .sub { margin:6px 0 0; color:var(--dim); font-size:14px; max-width:760px; line-height:1.5; }
+  header code, footer code, .note code { color:var(--head); }
+  main { display:grid; grid-template-columns:minmax(340px,5fr) 7fr; gap:16px; padding:8px 24px 16px; }
+  @media (max-width:900px){ main{ grid-template-columns:1fr; } }
+  .panel { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:14px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px; }
+  .row label { font-size:13px; color:var(--dim); }
+  select, textarea { background:var(--editor); color:var(--fg); border:1px solid var(--border);
+                     border-radius:6px; font-family:Consolas,"Courier New",monospace; }
+  select { padding:6px 8px; font-size:13px; }
+  textarea { width:100%; min-height:300px; padding:10px; font-size:14px; line-height:1.5; resize:vertical; }
+  textarea:focus, select:focus { outline:1px solid var(--head); }
+  .btn { background:var(--button); color:var(--fg); border:1px solid var(--border);
+         border-radius:6px; padding:8px 14px; font-size:14px; cursor:pointer; }
+  .btn:hover { background:var(--active); }
+  .btn.primary { background:var(--head); color:#1d2026; font-weight:600; border-color:var(--head); }
+  html[data-theme="light"] .btn.primary { color:#fff; }
+  .check { font-size:13px; color:var(--fg); display:flex; gap:6px; align-items:center; cursor:pointer; }
+  .note { font-size:12px; color:var(--dim); line-height:1.6; margin:12px 0 0; }
+  .stats { font-size:12px; color:var(--dim); margin-top:8px; font-family:Consolas,monospace; }
+  .banner { border-radius:6px; padding:10px 12px; font-size:13px; margin-bottom:10px; border:1px solid var(--border); }
+  .banner.ok { border-color:var(--ok); color:var(--ok); }
+  .banner.warn { border-color:var(--warn); color:var(--warn); }
+  .banner.danger { border-color:var(--err); color:var(--err); font-weight:600; }
+  .tabs { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+  .tab { background:var(--button); color:var(--fg); border:1px solid var(--border);
+         border-radius:6px; padding:6px 10px; font-size:13px; cursor:pointer; }
+  .tab.active { background:var(--active); border-color:var(--head); }
+  .tab .dot { display:inline-block; width:8px; height:8px; border-radius:50%;
+              margin-left:6px; background:var(--dim); vertical-align:middle; }
+  .tab .dot.ok{ background:var(--ok);} .tab .dot.fail{ background:var(--err);}
+  .tab .dot.warn{ background:var(--warn);} .tab .dot.skip{ background:var(--dim);}
+  #output { background:var(--editor); border:1px solid var(--border); border-radius:6px;
+            padding:12px; margin:0; min-height:420px; max-height:620px; overflow:auto;
+            font-family:Consolas,"Courier New",monospace; font-size:13px; line-height:1.5; white-space:pre; }
+  footer { padding:0 24px 20px; color:var(--dim); font-size:12px; line-height:1.6; }
+</style>
 </head>
 <body>
 <header>
   <div>
     <h1>Lab Teknik Kompilasi</h1>
-    <p class="sub">Compiler Mini — versi web (port dari <code>app.py</code>). Seluruh proses kompilasi berjalan di browser, tanpa server.</p>
+    <p class="sub">Compiler mini untuk bahasa sederhana. Sebelum dikompilasi, input
+    diperiksa dulu dari pola serangan. Semua prosesnya berjalan di browser.</p>
   </div>
-  <span class="badge">UTS Teknik Kompilasi</span>
 </header>
 
 <main>
-  <section class="panel editor-panel">
-    <div class="panel-head">
-      <label for="example">Contoh program (data dummy)</label>
+  <section class="panel">
+    <div class="row">
+      <label for="example">Contoh program</label>
       <select id="example"></select>
+      <label for="attack">Contoh serangan</label>
+      <select id="attack"><option value="">— pilih —</option></select>
     </div>
-    <textarea id="editor" spellcheck="false" rows="16"></textarea>
-    <div class="btns">
-      <button id="compile" class="btn primary">Kompilasi</button>
+    <textarea id="editor" spellcheck="false" rows="16"
+      aria-label="Editor kode sumber"></textarea>
+    <div class="stats" id="stat-editor"></div>
+    <div class="row" style="margin-top:10px">
+      <button id="compile" class="btn primary">Kompilasi (Ctrl+Enter)</button>
+      <button id="tests-btn" class="btn">Uji Otomatis</button>
+      <button id="report" class="btn">Unduh Laporan</button>
       <button id="clear" class="btn">Bersih</button>
     </div>
-    <p class="note">Bahasa mini: <code>int</code> / <code>float</code>, penugasan, <code>print(...)</code>, operator <code>+ - * /</code>, unary minus, kurung, komentar <code>//</code>. Ketik kode sendiri atau pilih contoh di atas.</p>
+    <div class="row">
+      <label class="check"><input type="checkbox" id="ips" checked> Mode IPS (blokir ancaman tinggi)</label>
+      <label class="check"><input type="checkbox" id="realtime"> Pindai real-time saat mengetik</label>
+      <button id="theme" class="btn">Tema Gelap/Terang</button>
+      <button id="clear-log" class="btn">Hapus Log</button>
+    </div>
+    <p class="note">Sintaks yang didukung: <code>int</code>, <code>float</code>,
+    penugasan, <code>print(...)</code>, operator <code>+ - * /</code>, tanda kurung,
+    dan komentar <code>//</code>.</p>
   </section>
 
-  <section class="panel result-panel">
+  <section class="panel">
+    <div id="banner" class="banner ok" hidden></div>
     <nav id="tabs" class="tabs"></nav>
     <pre id="output">(belum dikompilasi)</pre>
+    <div class="row" style="margin-top:10px">
+      <button id="copy" class="btn">Salin Hasil</button>
+      <span class="stats" id="stat-result"></span>
+    </div>
   </section>
 </main>
 
 <footer>
-  <p>Port JavaScript dari <code>app.py</code> (Tkinter) — lexer, parser recursive descent, analisis semantik, three-address code, optimizer, kode target, dan simulator TAC. Hasilnya identik dengan versi desktop untuk contoh yang sama.</p>
+  <p>Pemeriksaan keamanannya hanya mengenali pola serangan yang sudah ditentukan,
+  jadi belum bisa dipakai untuk sistem sebenarnya. Keterangan lain ada di tab Tentang.</p>
 </footer>
 
-<script src="compiler.js"></script>
-<script src="app.js"></script>
+<script>
+// core.js — inti compiler terpadu (basis: compiler.js milik Lunatic,
+// port dari app.py UTS Teknik Kompilasi), ditingkatkan dengan:
+//   - optimizer: CSE, strength reduction, propagasi salinan temporer,
+//     iterasi sampai stabil, nilai akhir variabel pengguna dipertahankan;
+//   - peringatan semantik tidak diulang untuk variabel yang sama;
+//   - kode target hanya mendeklarasikan nama yang benar-benar dipakai;
+//   - tahap 0 pemindaian keamanan (hasil pindai diterima sebagai argumen,
+//     modul pemindainya ditulis terpisah di security.js lalu digabung
+//     menjadi satu berkas HTML saat build).
+(function (root) {
+  'use strict';
+
+  const BIN_OPS = ['+', '-', '*', '/'];
+  const KEYWORDS = new Set(['int', 'float', 'print']);
+  const STAGES = [['security', '0. Pemindaian Keamanan'], ['lex', '1. Analisis Leksikal'],
+    ['parse', '2. Analisis Sintaks (Parsing)'],
+    ['sem', '3. Analisis Semantik'], ['tac', '4. Kode Antara'],
+    ['opt', '5. Optimasi Kode'], ['target', '6. Kode Target']];
+  const STAGE_NAMES = Object.fromEntries(STAGES);
+  const SKIP_TEXT = '(Tahap dilewati karena tahap sebelumnya mengandung kesalahan.)';
+  const GRAMMAR = [
+    "  program    -> statement*",
+    "  statement  -> ('int' | 'float') ID ['=' expr] ';'",
+    "              | ID '=' expr ';'",
+    "              | 'print' '(' expr ')' ';'",
+    "  expr       -> term (('+' | '-') term)*",
+    "  term       -> factor (('*' | '/') factor)*",
+    "  factor     -> '-' factor | INTEGER | FLOAT | ID | '(' expr ')'",
+  ];
+
+  // ---- konstanta numerik: {n: nilai, f: true jika float} ----
+  // Python membedakan int dan float; JS hanya punya number, jadi tipenya
+  // disimpan di sini agar hasil (7.0 vs 7, pembagian int vs float) sama.
+  const C = (n, f) => ({ n, f: !!f });
+  const is_const = x => x !== null && typeof x === 'object' && 'n' in x && 'f' in x;
+
+  function fmt(v) {
+    if (is_const(v) && v.f) {
+      const r = Math.round(v.n * 1e10) / 1e10;
+      let s = String(r);
+      if (!/[.eE]/.test(s)) s += '.0';
+      return s;
+    }
+    return String(is_const(v) ? v.n : v);
+  }
+  const fm = x => (is_const(x) ? fmt(x) : x);
+  const div_int = (a, b) => Math.trunc(a / b);
+
+  function apply_bin(op, a, b) {
+    if (op === '+') return C(a.n + b.n, a.f || b.f);
+    if (op === '-') return C(a.n - b.n, a.f || b.f);
+    if (op === '*') return C(a.n * b.n, a.f || b.f);
+    if (b.n === 0) throw new Error('ZeroDivisionError');
+    if (!a.f && !b.f) return C(div_int(a.n, b.n), false);
+    return C(a.n / b.n, true);
+  }
+
+  // ---- lexer ----
+  const TOKEN_SPEC = [
+    ['COMMENT', /\/\/[^\n]*/],
+    ['FLOAT', /\d+\.\d+/],
+    ['INTEGER', /\d+/],
+    ['IDENTIFIER', /[A-Za-z_][A-Za-z_0-9]*/],
+    ['OPERATOR', /[+\-*/]/],
+    ['ASSIGN', /=/],
+    ['LPAREN', /\(/],
+    ['RPAREN', /\)/],
+    ['SEMICOLON', /;/],
+    ['NEWLINE', /\n/],
+    ['SKIP', /[ \t\r]+/],
+    ['MISMATCH', /./],
+  ];
+  const MASTER_RE = new RegExp(
+    TOKEN_SPEC.map(([name, re]) => `(?<${name}>${re.source})`).join('|'), 'gy');
+
+  function lex(src) {
+    const tokens = [], errors = [];
+    let line = 1, line_start = 0;
+    MASTER_RE.lastIndex = 0;
+    let m;
+    while ((m = MASTER_RE.exec(src)) !== null) {
+      const kind = Object.keys(m.groups).find(k => m.groups[k] !== undefined);
+      const value = m[0];
+      const col = m.index - line_start + 1;
+      if (kind === 'NEWLINE') { line++; line_start = m.index + 1; continue; }
+      if (kind === 'SKIP' || kind === 'COMMENT') continue;
+      if (kind === 'MISMATCH') {
+        errors.push({ level: 'ERROR', line, col, msg: `Karakter tidak dikenal '${value}'` });
+        continue;
+      }
+      let k = kind;
+      if (kind === 'IDENTIFIER' && KEYWORDS.has(value)) k = 'KEYWORD';
+      tokens.push({ kind: k, value, line, col });
+    }
+    tokens.push({ kind: 'EOF', value: '', line, col: src.length - line_start + 1 });
+    return [tokens, errors];
+  }
+
+  // ---- parser ----
+  const describe = tok => (tok.kind === 'EOF' ? 'akhir berkas' : `'${tok.value}'`);
+  class ParseError extends Error {
+    constructor(msg, tok) { super(msg); this.msg = msg; this.tok = tok; }
+  }
+  const Node = (kind, value, children, line, extra) =>
+    Object.assign({ kind, value, children, line, dtype: null, vtype: null }, extra || {});
+
+  class Parser {
+    constructor(tokens) { this.tokens = tokens; this.i = 0; this.errors = []; }
+    cur() { return this.tokens[this.i]; }
+    prev() { return this.tokens[this.i - 1] ?? this.tokens[this.tokens.length - 1]; }
+    at(kind) { return this.cur().kind === kind; }
+    advance() { const t = this.cur(); if (this.i < this.tokens.length - 1) this.i++; return t; }
+    expect(kind, label) {
+      if (this.at(kind)) return this.advance();
+      const cur = this.cur();
+      throw new ParseError(`Diharapkan ${label}, ditemukan ${describe(cur)}`, cur);
+    }
+    expect_semi() {
+      if (this.at('SEMICOLON')) return this.advance();
+      const cur = this.cur();
+      if (['KEYWORD', 'IDENTIFIER', 'EOF'].includes(cur.kind)) {
+        const p = this.prev();
+        this.errors.push({ line: p.line, col: p.col + p.value.length, msg: "Diharapkan ';' di akhir pernyataan" });
+        return null;
+      }
+      throw new ParseError(`Diharapkan ';' di akhir pernyataan, ditemukan ${describe(cur)}`, cur);
+    }
+    sync(start) {
+      while (!this.at('EOF')) {
+        if (this.at('SEMICOLON')) { this.advance(); break; }
+        if (this.at('KEYWORD') && this.i > start) break;
+        this.advance();
+      }
+      if (this.i === start && !this.at('EOF')) this.advance();
+    }
+    parse_program() {
+      const stmts = [];
+      while (!this.at('EOF')) {
+        const start = this.i;
+        try { stmts.push(this.statement()); }
+        catch (e) {
+          if (e instanceof ParseError) {
+            this.errors.push({ line: e.tok.line, col: e.tok.col, msg: e.msg });
+            this.sync(start);
+          } else throw e;
+        }
+      }
+      return Node('Program', null, stmts, 1);
+    }
+    statement() {
+      const tok = this.cur();
+      if (tok.kind === 'KEYWORD' && (tok.value === 'int' || tok.value === 'float')) {
+        this.advance();
+        const name = this.expect('IDENTIFIER', 'nama variabel');
+        let init = [];
+        if (this.at('ASSIGN')) { this.advance(); init = [this.expr()]; }
+        this.expect_semi();
+        return Node('Decl', name.value, init, tok.line, { dtype: tok.value });
+      }
+      if (tok.kind === 'KEYWORD' && tok.value === 'print') {
+        this.advance();
+        this.expect('LPAREN', "'('");
+        const e = this.expr();
+        this.expect('RPAREN', "')'");
+        this.expect_semi();
+        return Node('Print', null, [e], tok.line);
+      }
+      if (tok.kind === 'IDENTIFIER') {
+        this.advance();
+        this.expect('ASSIGN', "'='");
+        const e = this.expr();
+        this.expect_semi();
+        return Node('Assign', tok.value, [e], tok.line);
+      }
+      throw new ParseError(`Diharapkan pernyataan, ditemukan ${describe(tok)}`, tok);
+    }
+    expr() {
+      let n = this.term();
+      while (this.at('OPERATOR') && ['+', '-'].includes(this.cur().value)) {
+        const op = this.advance();
+        n = Node('BinOp', op.value, [n, this.term()], op.line);
+      }
+      return n;
+    }
+    term() {
+      let n = this.factor();
+      while (this.at('OPERATOR') && ['*', '/'].includes(this.cur().value)) {
+        const op = this.advance();
+        n = Node('BinOp', op.value, [n, this.factor()], op.line);
+      }
+      return n;
+    }
+    factor() {
+      const tok = this.cur();
+      if (tok.kind === 'OPERATOR' && tok.value === '-') {
+        this.advance();
+        return Node('UnOp', '-', [this.factor()], tok.line);
+      }
+      if (tok.kind === 'INTEGER') { this.advance(); return Node('Num', C(parseInt(tok.value, 10), false), [], tok.line, { vtype: 'int' }); }
+      if (tok.kind === 'FLOAT') { this.advance(); return Node('Num', C(parseFloat(tok.value), true), [], tok.line, { vtype: 'float' }); }
+      if (tok.kind === 'IDENTIFIER') { this.advance(); return Node('Var', tok.value, [], tok.line); }
+      if (tok.kind === 'LPAREN') {
+        this.advance();
+        const e = this.expr();
+        this.expect('RPAREN', "')'");
+        return e;
+      }
+      throw new ParseError(`Diharapkan ekspresi, ditemukan ${describe(tok)}`, tok);
+    }
+  }
+
+  function tree_lines(node, prefix, last, top) {
+    prefix = prefix || ''; last = last === undefined ? true : last; top = top === undefined ? true : top;
+    let out, child_prefix;
+    if (top) { out = [node_label(node)]; child_prefix = ''; }
+    else {
+      out = [prefix + (last ? '`-- ' : '|-- ') + node_label(node)];
+      child_prefix = prefix + (last ? '    ' : '|   ');
+    }
+    node.children.forEach((c, i) => {
+      out = out.concat(tree_lines(c, child_prefix, i === node.children.length - 1, false));
+    });
+    return out;
+  }
+  function node_label(n) {
+    if (n.kind === 'Decl') return `Decl [${n.dtype}] ${n.value}`;
+    if (n.kind === 'Assign') return `Assign ${n.value}`;
+    if (n.kind === 'BinOp' || n.kind === 'UnOp') return `${n.kind} '${n.value}'`;
+    if (n.kind === 'Num') return `Num ${fmt(n.value)}`;
+    if (n.kind === 'Var') return `Var ${n.value}`;
+    return n.kind;
+  }
+
+  // ---- analisis semantik ----
+  class Semantic {
+    constructor() { this.table = new Map(); this.msgs = []; this.warned_uninit = new Set(); }
+    err(line, text) { this.msgs.push({ level: 'ERROR', line, text }); }
+    warn(line, text) { this.msgs.push({ level: 'PERINGATAN', line, text }); }
+    analyze(prog) {
+      for (const st of prog.children) this.stmt(st);
+      for (const s of this.table.values())
+        if (!s.used) this.warn(s.line, `Variabel '${s.name}' dideklarasikan tetapi tidak pernah dibaca`);
+      this.msgs.sort((a, b) => (a.line - b.line) ||
+        ((a.level !== 'ERROR' ? 1 : 0) - (b.level !== 'ERROR' ? 1 : 0)));
+    }
+    check_assign(dtype, vtype, line, name) {
+      if (vtype === null || vtype === undefined) return;
+      if (dtype === 'int' && vtype === 'float')
+        this.err(line, `Ketidaksesuaian tipe: nilai float tidak dapat disimpan ke variabel int '${name}'`);
+    }
+    stmt(st) {
+      if (st.kind === 'Decl') {
+        const vt = st.children.length ? this.expr(st.children[0]) : null;
+        if (this.table.has(st.value)) {
+          this.err(st.line, `Variabel '${st.value}' sudah dideklarasikan pada baris ${this.table.get(st.value).line}`);
+          return;
+        }
+        this.table.set(st.value, { name: st.value, dtype: st.dtype, line: st.line, initialized: !!st.children.length, used: false });
+        this.check_assign(st.dtype, vt, st.line, st.value);
+      } else if (st.kind === 'Assign') {
+        const vt = this.expr(st.children[0]);
+        const sym = this.table.get(st.value);
+        if (!sym) { this.err(st.line, `Variabel '${st.value}' belum dideklarasikan`); return; }
+        this.check_assign(sym.dtype, vt, st.line, st.value);
+        sym.initialized = true;
+      } else if (st.kind === 'Print') {
+        this.expr(st.children[0]);
+      }
+    }
+    expr(n) {
+      if (n.kind === 'Num') return n.vtype;
+      if (n.kind === 'Var') {
+        const sym = this.table.get(n.value);
+        if (!sym) { this.err(n.line, `Variabel '${n.value}' belum dideklarasikan`); n.vtype = null; return null; }
+        sym.used = true;
+        if (!sym.initialized && !this.warned_uninit.has(n.value)) {
+          this.warned_uninit.add(n.value);
+          this.warn(n.line, `Variabel '${n.value}' digunakan sebelum diberi nilai (dianggap 0; peringatan ini hanya ditampilkan sekali)`);
+        }
+        n.vtype = sym.dtype;
+        return n.vtype;
+      }
+      if (n.kind === 'UnOp') { n.vtype = this.expr(n.children[0]); return n.vtype; }
+      if (n.kind === 'BinOp') {
+        const lt = this.expr(n.children[0]), rt = this.expr(n.children[1]);
+        const right = n.children[1];
+        if (n.value === '/' && right.kind === 'Num' && is_const(right.value) && right.value.n === 0)
+          this.err(n.line, 'Pembagian dengan nol');
+        n.vtype = (lt === null || rt === null) ? null : ((lt === 'float' || rt === 'float') ? 'float' : 'int');
+        return n.vtype;
+      }
+      return null;
+    }
+  }
+
+  // ---- kode antara (TAC) ----
+  function tac_text(ins) {
+    if (BIN_OPS.includes(ins.op)) return `${ins.res} = ${fm(ins.a)} ${ins.op} ${fm(ins.b)}`;
+    if (ins.op === 'neg') return `${ins.res} = -${fm(ins.a)}`;
+    if (ins.op === 'copy') return `${ins.res} = ${fm(ins.a)}`;
+    return `print ${fm(ins.a)}`;
+  }
+  const tac_operands = ins => [ins.a, ins.b].filter(x => typeof x === 'string');
+
+  class Generator {
+    constructor(symtab) { this.symtab = symtab; this.code = []; this.temps = new Set(); this.n = 0; }
+    new_temp() {
+      while (true) {
+        this.n++;
+        const name = `t${this.n}`;
+        if (!this.symtab.has(name)) { this.temps.add(name); return name; }
+      }
+    }
+    emit(op, a, b, res) { this.code.push({ op, a, b, res }); }
+    run(prog) {
+      for (const st of prog.children) {
+        if ((st.kind === 'Decl' || st.kind === 'Assign') && st.children.length)
+          this.emit('copy', this.expr(st.children[0]), null, st.value);
+        else if (st.kind === 'Print') this.emit('print', this.expr(st.children[0]), null, null);
+      }
+      return this.code;
+    }
+    expr(n) {
+      if (n.kind === 'Num' || n.kind === 'Var') return n.value;
+      if (n.kind === 'UnOp') {
+        const a = this.expr(n.children[0]);
+        const t = this.new_temp();
+        this.emit('neg', a, null, t);
+        return t;
+      }
+      const a = this.expr(n.children[0]), b = this.expr(n.children[1]);
+      const t = this.new_temp();
+      this.emit(n.value, a, b, t);
+      return t;
+    }
+  }
+
+  function infer_types(code, symtab) {
+    const types = new Map([...symtab].map(([n, s]) => [n, s.dtype]));
+    const ty = x => is_const(x) ? (x.f ? 'float' : 'int') : (types.get(x) || 'int');
+    for (const ins of code) {
+      if (ins.res && !types.has(ins.res)) {
+        if (BIN_OPS.includes(ins.op))
+          types.set(ins.res, (ty(ins.a) === 'float' || ty(ins.b) === 'float') ? 'float' : 'int');
+        else types.set(ins.res, ty(ins.a));
+      }
+    }
+    return types;
+  }
+
+  function run_tac(code, types) {
+    const env = new Map(), out = [];
+    const val = x => (is_const(x) ? x : (env.has(x) ? env.get(x) : C(0, false)));
+    try {
+      for (const ins of code) {
+        if (ins.op === 'print') { out.push(fmt(val(ins.a))); continue; }
+        let v;
+        if (BIN_OPS.includes(ins.op)) v = apply_bin(ins.op, val(ins.a), val(ins.b));
+        else if (ins.op === 'neg') { const a = val(ins.a); v = C(-a.n, a.f); }
+        else v = val(ins.a);
+        if (types.get(ins.res) === 'float') v = C(v.n, true);
+        env.set(ins.res, v);
+      }
+    } catch (e) {
+      if (e.message === 'ZeroDivisionError') return [out, env, 'pembagian dengan nol saat eksekusi'];
+      throw e;
+    }
+    return [out, env, null];
+  }
+
+  // ---- optimizer ----
+  class Optimizer {
+    constructor(code, symtab, temps, types) {
+      this.code = code.map(i => ({ op: i.op, a: i.a, b: i.b, res: i.res }));
+      this.symtab = symtab; this.temps = temps; this.types = types; this.log = [];
+    }
+    ty(x) { return is_const(x) ? (x.f ? 'float' : 'int') : (this.types.get(x) || 'int'); }
+    coerce(res, v) {
+      if (this.types.get(res) === 'float' && is_const(v) && !v.f) return C(v.n, true);
+      return v;
+    }
+    note(before, after, techniques) {
+      if (before !== after) this.log.push(`[${techniques.join(', ')}]\n      ${before}   ->   ${after}`);
+    }
+    algebraic(ins) {
+      const a = ins.a, b = ins.b;
+      const rt = (this.ty(a) === 'float' || this.ty(b) === 'float') ? 'float' : 'int';
+      const copy = v => [{ op: 'copy', a: v, b: null, res: ins.res }];
+      if (ins.op === '+') {
+        if (is_const(a) && a.n === 0 && this.ty(b) === rt) return [copy(b)[0], 'penyederhanaan aljabar: 0 + x = x'];
+        if (is_const(b) && b.n === 0 && this.ty(a) === rt) return [copy(a)[0], 'penyederhanaan aljabar: x + 0 = x'];
+      } else if (ins.op === '-') {
+        if (is_const(b) && b.n === 0 && this.ty(a) === rt) return [copy(a)[0], 'penyederhanaan aljabar: x - 0 = x'];
+        if (typeof a === 'string' && a === b)
+          return [copy(rt === 'float' ? C(0, true) : C(0, false))[0], 'penyederhanaan aljabar: x - x = 0'];
+        if (is_const(a) && a.n === 0 && typeof b === 'string')
+          return [{ op: 'neg', a: b, b: null, res: ins.res }, 'penyederhanaan aljabar: 0 - x = -x'];
+      } else if (ins.op === '*') {
+        if (is_const(a) && a.n === 1 && this.ty(b) === rt) return [copy(b)[0], 'penyederhanaan aljabar: 1 * x = x'];
+        if (is_const(b) && b.n === 1 && this.ty(a) === rt) return [copy(a)[0], 'penyederhanaan aljabar: x * 1 = x'];
+        if ((is_const(a) && a.n === 0) || (is_const(b) && b.n === 0))
+          return [copy(rt === 'float' ? C(0, true) : C(0, false))[0], 'penyederhanaan aljabar: x * 0 = 0'];
+        if (is_const(b) && b.n === 2 && typeof a === 'string')
+          return [{ op: '+', a, b: a, res: ins.res }, 'strength reduction: x * 2 = x + x'];
+        if (is_const(a) && a.n === 2 && typeof b === 'string')
+          return [{ op: '+', a: b, b, res: ins.res }, 'strength reduction: 2 * x = x + x'];
+        if (is_const(b) && b.n === -1 && typeof a === 'string')
+          return [{ op: 'neg', a, b: null, res: ins.res }, 'penyederhanaan aljabar: x * -1 = -x'];
+        if (is_const(a) && a.n === -1 && typeof b === 'string')
+          return [{ op: 'neg', a: b, b: null, res: ins.res }, 'penyederhanaan aljabar: -1 * x = -x'];
+      } else if (ins.op === '/') {
+        if (is_const(b) && b.n === 1 && this.ty(a) === rt) return [copy(a)[0], 'penyederhanaan aljabar: x / 1 = x'];
+      }
+      return null;
+    }
+    fold_and_propagate() {
+      const env = new Map(), out = [];
+      for (const ins of this.code) {
+        const before = tac_text(ins);
+        let nw = { op: ins.op, a: ins.a, b: ins.b, res: ins.res };
+        const tech = [];
+        for (const attr of ['a', 'b']) {
+          const v = nw[attr];
+          if (typeof v === 'string' && env.has(v)) {
+            nw[attr] = env.get(v);
+            if (!tech.includes('propagasi konstanta')) tech.push('propagasi konstanta');
+          }
+        }
+        if (BIN_OPS.includes(nw.op)) {
+          if (is_const(nw.a) && is_const(nw.b) && !(nw.op === '/' && nw.b.n === 0)) {
+            nw = { op: 'copy', a: apply_bin(nw.op, nw.a, nw.b), b: null, res: nw.res };
+            tech.push('constant folding');
+          } else {
+            const r = this.algebraic(nw);
+            if (r) { nw = r[0]; tech.push(r[1]); }
+          }
+        } else if (nw.op === 'neg' && is_const(nw.a)) {
+          nw = { op: 'copy', a: C(-nw.a.n, nw.a.f), b: null, res: nw.res };
+          tech.push('constant folding');
+        }
+        if (nw.op === 'copy') {
+          if (is_const(nw.a)) { nw.a = this.coerce(nw.res, nw.a); env.set(nw.res, nw.a); }
+          else env.delete(nw.res);
+        } else if (nw.op !== 'print') env.delete(nw.res);
+        this.note(before, tac_text(nw), tech);
+        out.push(nw);
+      }
+      this.code = out;
+    }
+    coalesce_copies() {
+      const uses = new Map();
+      for (const ins of this.code)
+        for (const x of tac_operands(ins)) uses.set(x, (uses.get(x) || 0) + 1);
+      const out = [];
+      let i = 0;
+      while (i < this.code.length) {
+        const ins = this.code[i];
+        const nxt = this.code[i + 1];
+        if (this.temps.has(ins.res) && nxt && nxt.op === 'copy' && nxt.a === ins.res && (uses.get(ins.res) || 0) === 1) {
+          const merged = { op: ins.op, a: ins.a, b: ins.b, res: nxt.res };
+          this.log.push(`[eliminasi salinan]\n      ${tac_text(ins)}  ;  ${tac_text(nxt)}   ->   ${tac_text(merged)}`);
+          out.push(merged);
+          i += 2;
+        } else { out.push(ins); i += 1; }
+      }
+      this.code = out;
+    }
+    operand_key(x) { return is_const(x) ? `#${fmt(x)}` : x; }
+    cse() {
+      // Common subexpression elimination: ekspresi murni yang sama dan
+      // operandnya belum berubah tidak dihitung ulang. Entri dibatalkan
+      // setiap kali nama yang terlibat ditulis ulang.
+      const available = new Map();
+      const invalidate = name => {
+        for (const [key, res] of [...available])
+          if (res === name || key.split('|').slice(1).includes(name)) available.delete(key);
+      };
+      const out = [];
+      for (const ins of this.code) {
+        let nw = ins;
+        if (ins.res && ins.op !== 'print') {
+          let key = null;
+          if (BIN_OPS.includes(ins.op)) {
+            let ka = this.operand_key(ins.a), kb = this.operand_key(ins.b);
+            if (ins.op === '+' || ins.op === '*') [ka, kb] = [ka, kb].sort();
+            key = `${ins.op}|${ka}|${kb}`;
+          } else if (ins.op === 'neg') key = `neg|${this.operand_key(ins.a)}`;
+          else if (ins.op === 'copy' && typeof ins.a === 'string') key = `copy|${ins.a}`;
+          if (key && available.has(key) && available.get(key) !== ins.res) {
+            nw = { op: 'copy', a: available.get(key), b: null, res: ins.res };
+            this.log.push(`[common subexpression elimination]\n      ${tac_text(ins)}   ->   ${tac_text(nw)}`);
+          }
+          invalidate(ins.res);
+          if (key) available.set(key, ins.res);
+          if (nw.op === 'copy' && typeof nw.a === 'string')
+            available.set(`copy|${nw.a}`, ins.res);
+        }
+        out.push(nw);
+      }
+      this.code = out;
+    }
+    propagate_temp_copies() {
+      // t = x (t temporer) -> pemakaian t berikutnya diganti x, selama x
+      // belum ditulis ulang. Assignment variabel pengguna tidak disentuh.
+      const alias = new Map();
+      const resolve = x => { let v = x; while (alias.has(v)) v = alias.get(v); return v; };
+      const out = [];
+      for (const ins of this.code) {
+        const before = tac_text(ins);
+        const nw = { op: ins.op, a: ins.a, b: ins.b, res: ins.res };
+        for (const attr of ['a', 'b'])
+          if (typeof nw[attr] === 'string' && alias.has(nw[attr])) nw[attr] = resolve(nw[attr]);
+        if (nw.res) {
+          for (const [k, v] of [...alias]) if (k === nw.res || v === nw.res) alias.delete(k);
+          if (nw.op === 'copy' && this.temps.has(nw.res) && typeof nw.a === 'string')
+            alias.set(nw.res, nw.a);
+        }
+        this.note(before, tac_text(nw), ['propagasi salinan']);
+        out.push(nw);
+      }
+      this.code = out;
+    }
+    eliminate_dead() {
+      const live = new Set();
+      for (const ins of this.code) if (ins.res && !this.temps.has(ins.res)) live.add(ins.res);
+      const out = [];
+      for (let idx = this.code.length - 1; idx >= 0; idx--) {
+        const ins = this.code[idx];
+        if (ins.op === 'print') {
+          for (const x of tac_operands(ins)) live.add(x);
+          out.push(ins);
+        } else if (ins.res && live.has(ins.res)) {
+          live.delete(ins.res);
+          for (const x of tac_operands(ins)) live.add(x);
+          out.push(ins);
+        } else {
+          this.log.push(`[eliminasi kode mati]\n      ${tac_text(ins)}   ->   (dihapus)`);
+        }
+      }
+      this.code = out.reverse();
+    }
+    run() {
+      // Ulangi rangkaian pass sampai kode tidak berubah lagi (maks. 6 putaran),
+      // karena satu transformasi sering membuka peluang transformasi berikutnya.
+      for (let iter = 0; iter < 6; iter++) {
+        const snapshot = this.code.map(tac_text).join('\n');
+        this.fold_and_propagate();
+        this.cse();
+        this.propagate_temp_copies();
+        this.coalesce_copies();
+        this.eliminate_dead();
+        if (this.code.map(tac_text).join('\n') === snapshot) break;
+      }
+      return [this.code, this.log];
+    }
+  }
+
+  // ---- kode target ----
+  function gen_target(code, symtab, types) {
+    const used = new Set();
+    for (const ins of code) {
+      if (ins.res) used.add(ins.res);
+      for (const x of tac_operands(ins)) used.add(x);
+    }
+    const names = [...symtab.keys()].filter(n => used.has(n));
+    for (const ins of code) if (ins.res && !names.includes(ins.res)) names.push(ins.res);
+    const ty = x => is_const(x) ? (x.f ? 'float' : 'int') : (types.get(x) || 'int');
+    const op = x => (is_const(x) ? `#${fmt(x)}` : x);
+    const L = ['; Mesin target hipotetis: register R1, memori bernama, operand \'#\' = konstanta',
+      '; Awalan F pada mnemonik menandakan operasi bilangan riil (float)', '', '.DATA'];
+    for (const n of names) L.push(`    ${n.padEnd(8)} DW 0        ; ${types.get(n) || 'int'}`);
+    L.push('', '.CODE');
+    const mnem = { '+': 'ADD', '-': 'SUB', '*': 'MUL', '/': 'DIV' };
+    for (const ins of code) {
+      L.push(`    ; ${tac_text(ins)}`);
+      if (BIN_OPS.includes(ins.op)) {
+        const f = (ty(ins.a) === 'float' || ty(ins.b) === 'float') ? 'F' : '';
+        L.push(`    LOAD   R1, ${op(ins.a)}`, `    ${(f + mnem[ins.op]).padEnd(6)} R1, ${op(ins.b)}`, `    STORE  ${ins.res}, R1`);
+      } else if (ins.op === 'neg') {
+        const f = ty(ins.a) === 'float' ? 'F' : '';
+        L.push(`    LOAD   R1, ${op(ins.a)}`, `    ${f}NEG    R1`, `    STORE  ${ins.res}, R1`);
+      } else if (ins.op === 'copy') {
+        L.push(`    LOAD   R1, ${op(ins.a)}`, `    STORE  ${ins.res}, R1`);
+      } else {
+        const f = ty(ins.a) === 'float' ? 'F' : '';
+        L.push(`    LOAD   R1, ${op(ins.a)}`, `    ${f}PRINT  R1`);
+      }
+    }
+    L.push('    HALT');
+    return L;
+  }
+
+  const numbered = lines => lines.map((s, i) => `${String(i + 1).padStart(3)}  ${s}`);
+
+  // ---- orkestrasi kompilasi ----
+  function compile_source(src, scan) {
+    const r = { texts: {}, status: {}, detail: {}, error_lines: new Set(), n_tokens: 0 };
+    for (const [k] of STAGES) { r.status[k] = 'DILEWATI'; r.detail[k] = '-'; r.texts[k] = SKIP_TEXT; }
+    let sim = null;
+
+    const finish = () => {
+      const S = ['== RINGKASAN HASIL KOMPILASI ==', '',
+        `${'Tahap'.padEnd(32)}${'Status'.padEnd(12)}Keterangan`, '-'.repeat(72)];
+      for (const [k, name] of STAGES)
+        S.push(`${name.padEnd(32)}${r.status[k].padEnd(12)}${r.detail[k]}`);
+      S.push('');
+      const blocked = r.status['security'] === 'DIBLOKIR';
+      const stages_ok = STAGES.filter(([k]) => k !== 'security')
+        .every(([k]) => r.status[k] === 'BERHASIL');
+      if (blocked) S.push('[ERROR] Kompilasi DIBLOKIR oleh pemindaian keamanan (mode IPS). Lihat tab 0. Pemindaian Keamanan, atau matikan mode IPS untuk mode IDS (hanya deteksi).');
+      else if (stages_ok) S.push('[OK] Kompilasi selesai tanpa kesalahan.');
+      else S.push("[ERROR] Kompilasi dihentikan karena terdapat kesalahan. Lihat tab tahap yang berstatus GAGAL.");
+      if (sim) {
+        S.push('', '== SIMULASI EKSEKUSI KODE ANTARA ==');
+        S.push('Keluaran sebelum optimasi : ' + (sim[0].join(', ') || '(kosong)'));
+        S.push('Keluaran sesudah optimasi : ' + (sim[1].join(', ') || '(kosong)'));
+        S.push((sim[2] ? '[OK] ' : '[ERROR] ') +
+          (sim[2] ? 'Hasil sebelum dan sesudah optimasi SAMA (optimasi mempertahankan semantik).'
+                  : 'Hasil sebelum dan sesudah optimasi BERBEDA.'));
+        if (sim[3]) S.push(`[PERINGATAN] Eksekusi berhenti: ${sim[3]}.`);
+      }
+      r.texts['summary'] = S.join('\n');
+      return r;
+    };
+
+    if (scan) {
+      r.texts['security'] = scan.text;
+      r.status['security'] = scan.status;
+      r.detail['security'] = scan.detail;
+      r.scan = scan;
+      if (scan.blocked) return finish();
+    } else {
+      r.texts['security'] = '== PEMINDAIAN KEAMANAN ==\n\n(Tidak dijalankan pada pemanggilan ini.)';
+      r.status['security'] = 'DILEWATI';
+      r.detail['security'] = 'tidak dijalankan';
+    }
+
+    const [tokens, lex_errors] = lex(src);
+    r.n_tokens = tokens.length - 1;
+    const L = ['== ANALISIS LEKSIKAL ==', `Jumlah token : ${r.n_tokens}`, '',
+      `${'No'.padEnd(5)}${'Baris'.padEnd(7)}${'Kol'.padEnd(6)}${'Jenis Token'.padEnd(14)}Lexeme`, '-'.repeat(52)];
+    tokens.slice(0, -1).forEach((t, i) => {
+      L.push(`${String(i + 1).padEnd(5)}${String(t.line).padEnd(7)}${String(t.col).padEnd(6)}${t.kind.padEnd(14)}${t.value}`);
+    });
+    for (const e of lex_errors) {
+      L.push(`[ERROR] Baris ${e.line}, kolom ${e.col}: ${e.msg}`);
+      r.error_lines.add(e.line);
+    }
+    if (!lex_errors.length) L.push('', '[OK] Seluruh karakter berhasil dikenali.');
+    r.texts['lex'] = L.join('\n');
+    if (lex_errors.length) {
+      r.status['lex'] = 'GAGAL'; r.detail['lex'] = `${lex_errors.length} kesalahan leksikal`;
+      return finish();
+    }
+    r.status['lex'] = 'BERHASIL'; r.detail['lex'] = `${r.n_tokens} token`;
+
+    const parser = new Parser(tokens);
+    const prog = parser.parse_program();
+    const P = ['== ANALISIS SINTAKS (PARSING) ==', 'Metode : recursive descent (LL(1))', '', 'Tata bahasa:']
+      .concat(GRAMMAR).concat(['']);
+    if (parser.errors.length) {
+      for (const d of parser.errors) {
+        P.push(`[ERROR] Baris ${d.line}, kolom ${d.col}: ${d.msg}`);
+        r.error_lines.add(d.line);
+      }
+      r.texts['parse'] = P.join('\n');
+      r.status['parse'] = 'GAGAL'; r.detail['parse'] = `${parser.errors.length} kesalahan sintaks`;
+      return finish();
+    }
+    P.push('[OK] Struktur program sesuai tata bahasa.', '', 'Pohon sintaks abstrak (AST):');
+    P.push(...tree_lines(prog));
+    r.texts['parse'] = P.join('\n');
+    r.status['parse'] = 'BERHASIL'; r.detail['parse'] = `${prog.children.length} pernyataan`;
+
+    const sem = new Semantic();
+    sem.analyze(prog);
+    const errs = sem.msgs.filter(m => m.level === 'ERROR');
+    const warns = sem.msgs.filter(m => m.level !== 'ERROR');
+    const S = ['== ANALISIS SEMANTIK ==', '', 'Tabel simbol:',
+      `${'Nama'.padEnd(12)}${'Tipe'.padEnd(8)}${'Baris'.padEnd(8)}${'Diinisialisasi'.padEnd(16)}Dibaca`, '-'.repeat(54)];
+    for (const s of sem.table.values())
+      S.push(`${s.name.padEnd(12)}${s.dtype.padEnd(8)}${String(s.line).padEnd(8)}${(s.initialized ? 'ya' : 'tidak').padEnd(16)}${s.used ? 'ya' : 'tidak'}`);
+    if (!sem.table.size) S.push('(kosong)');
+    S.push('');
+    for (const m of sem.msgs) {
+      S.push(`[${m.level}] Baris ${m.line}: ${m.text}`);
+      if (m.level === 'ERROR') r.error_lines.add(m.line);
+    }
+    if (!sem.msgs.length) S.push('[OK] Tidak ditemukan masalah semantik.');
+    else if (!errs.length) S.push('', '[OK] Tidak ada kesalahan semantik (hanya peringatan).');
+    r.texts['sem'] = S.join('\n');
+    if (errs.length) {
+      r.status['sem'] = 'GAGAL'; r.detail['sem'] = `${errs.length} kesalahan, ${warns.length} peringatan`;
+      return finish();
+    }
+    r.status['sem'] = 'BERHASIL'; r.detail['sem'] = `${sem.table.size} variabel, ${warns.length} peringatan`;
+
+    const gen = new Generator(sem.table);
+    const tac = gen.run(prog);
+    const types = infer_types(tac, sem.table);
+    const T = ['== KODE ANTARA (THREE-ADDRESS CODE) ==', `Jumlah instruksi : ${tac.length}`, ''];
+    T.push(...(numbered(tac.map(tac_text)).length ? numbered(tac.map(tac_text)) : ['(tidak ada instruksi)']));
+    r.texts['tac'] = T.join('\n');
+    r.status['tac'] = 'BERHASIL'; r.detail['tac'] = `${tac.length} instruksi`;
+
+    const opt = new Optimizer(tac, sem.table, gen.temps, types);
+    const [optimized, log] = opt.run();
+    const O = ['== OPTIMASI KODE ==', '', `Kode antara SEBELUM optimasi (${tac.length} instruksi):`];
+    O.push(...(numbered(tac.map(tac_text)).length ? numbered(tac.map(tac_text)) : ['(kosong)']));
+    O.push('', `Kode antara SESUDAH optimasi (${optimized.length} instruksi):`);
+    O.push(...(numbered(optimized.map(tac_text)).length ? numbered(optimized.map(tac_text)) : ['(kosong)']));
+    O.push('', 'Daftar transformasi yang diterapkan:');
+    O.push(...(log.map((s, i) => `  ${i + 1}. ${s}`).length ? log.map((s, i) => `  ${i + 1}. ${s}`) : ['  (tidak ada peluang optimasi)']));
+    O.push('', `Hasil: ${tac.length} -> ${optimized.length} instruksi (berkurang ${tac.length - optimized.length}).`,
+      'Catatan: nilai akhir setiap variabel dianggap teramati, sehingga hanya temporer dan penyimpanan yang tertimpa sebelum dibaca yang dihapus.');
+    r.texts['opt'] = O.join('\n');
+    r.status['opt'] = 'BERHASIL'; r.detail['opt'] = `${tac.length} -> ${optimized.length} instruksi`;
+
+    const target = gen_target(optimized, sem.table, types);
+    r.texts['target'] = ['== KODE TARGET ==', ''].concat(target).join('\n');
+    r.status['target'] = 'BERHASIL'; r.detail['target'] = `${target.length} baris`;
+
+    const [out1, env1, e1] = run_tac(tac, types);
+    const [out2, env2, e2] = run_tac(optimized, types);
+    const vars1 = {}, vars2 = {};
+    for (const [k, v] of env1) if (sem.table.has(k)) vars1[k] = v;
+    for (const [k, v] of env2) if (sem.table.has(k)) vars2[k] = v;
+    const eqVars = (a, b) => {
+      const ka = Object.keys(a), kb = Object.keys(b);
+      if (ka.length !== kb.length) return false;
+      return ka.every(k => k in b && a[k].n === b[k].n && a[k].f === b[k].f);
+    };
+    sim = [out1, out2, JSON.stringify(out1) === JSON.stringify(out2) && eqVars(vars1, vars2) && !!e1 === !!e2, e1 || e2];
+    return finish();
+  }
+
+  const EXAMPLES = [
+    ['Aritmetika dasar', 'int a = 10;\nint b = 20;\nint c = a + b * 2;\nprint(c);\n'],
+    ['Peluang optimasi', 'int x = 4;\nint y = x * 1 + 0;\nint z = (2 + 3) * x;\nint w = 8;\nw = 15;\nprint(y);\nprint(z);\nprint(w);\n'],
+    ['Tipe int dan float', 'float r = 2.5;\nint n = 4;\nfloat luas = 3.14 * r * r;\nfloat rata = (luas + n) / 2;\nprint(luas);\nprint(rata);\n'],
+    ['Ekspresi bertingkat dan unary minus', 'int p = 7;\nint q = -p + 3 * (p - 2);\nint s = q / 2;\nprint(q);\nprint(s);\n'],
+    ['CSE dan strength reduction', 'int n;\nint p = n * 2 + 1;\nint q = n * 2 + 1;\nint r = (p + q) * 1 + 0;\nprint(r);\nprint(p + 0);\n'],
+    ['Kesalahan leksikal', 'int a = 5;\nint b = a # 3;\nfloat c = 2.5 @ 1;\nprint(b);\n'],
+    ['Kesalahan sintaks', 'int a = 10\nint b = (a + 2;\nprint(a b);\n'],
+    ['Kesalahan semantik', 'int a = 5;\nint a = 6;\nfloat f = 2.5;\nint g = f * 2;\nk = a + 1;\nprint(m);\nint z = a / 0;\n'],
+  ];
+
+  const api = { compile_source, EXAMPLES, STAGES, STAGE_NAMES, tac_text };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.CompilerMini = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+// security.js — pemindai keamanan tahap 0 (IDS/IPS mini), implementasi baru
+// untuk compiler terpadu. Berbasis signature: mendeteksi pola serangan yang
+// dikenal, BUKAN pengganti validasi input pada sistem sebenarnya.
+//
+// Perbaikan dibanding pemindai signature pada umumnya:
+//   - komentar // dikosongkan sebelum pemindaian (posisi baris/kolom tetap),
+//     sehingga payload yang hanya disebut di komentar tidak memblokir program;
+//   - bentuk tersamar (%3C, &#60;, \x3c, \u003c, enkode ganda) didekode
+//     berlapis lalu dipindai ulang, dan temuan semacam itu ditandai;
+//   - setiap temuan membawa kategori, tingkat risiko, lokasi, penjelasan,
+//     dan mitigasi, bukan sekadar "berbahaya".
+(function (root) {
+  'use strict';
+
+  const RULES = [
+    { id: 'sqli-tautologi', kategori: 'SQL Injection', skor: 45,
+      pola: /'\s*(or|and)\s+('?\d+'?\s*=\s*'?\d+|true|'[^']*'\s*=\s*'[^']*')/i,
+      jelas: 'Tautologi SQL (kondisi yang selalu benar) untuk melewati pemeriksaan login/filter.',
+      mitigasi: 'Gunakan prepared statement / parameter binding, jangan menyusun query dari string input.' },
+    { id: 'sqli-union', kategori: 'SQL Injection', skor: 50,
+      pola: /\bunion\s+(all\s+)?select\b/i,
+      jelas: 'UNION SELECT untuk menggabungkan hasil query penyerang ke hasil query asli.',
+      mitigasi: 'Prepared statement dan hak akses database seminimal mungkin (least privilege).' },
+    { id: 'sqli-stacked', kategori: 'SQL Injection', skor: 50,
+      pola: /;\s*(drop|delete|update|insert|alter|truncate)\s+/i,
+      jelas: 'Stacked query: perintah SQL kedua disisipkan setelah titik koma.',
+      mitigasi: 'Prepared statement; driver database umumnya menolak multi-statement secara bawaan.' },
+    { id: 'sqli-komentar', kategori: 'SQL Injection', skor: 30,
+      pola: /('\s*--\s|'\s*#|\/\*.*\*\/\s*(select|union|or|and)\b)/i,
+      jelas: 'Komentar SQL dipakai untuk memotong sisa query asli.',
+      mitigasi: 'Prepared statement; jangan pernah mengutip input secara manual.' },
+    { id: 'xss-script', kategori: 'Cross-Site Scripting (XSS)', skor: 50,
+      pola: /<\s*script\b/i,
+      jelas: 'Tag <script> disisipkan agar dijalankan di browser korban.',
+      mitigasi: 'Escape output sesuai konteks (HTML/JS/URL) dan terapkan Content Security Policy.' },
+    { id: 'xss-handler', kategori: 'Cross-Site Scripting (XSS)', skor: 45,
+      pola: /\bon(error|load|click|mouseover|focus)\s*=/i,
+      jelas: 'Event handler HTML (onerror, onload, dst.) untuk menjalankan JavaScript.',
+      mitigasi: 'Escape output dan sanitasi HTML dengan allowlist (mis. DOMPurify).' },
+    { id: 'xss-javascript-uri', kategori: 'Cross-Site Scripting (XSS)', skor: 40,
+      pola: /javascript\s*:/i,
+      jelas: 'URI javascript: yang mengeksekusi kode saat diklik/dimuat.',
+      mitigasi: 'Validasi skema URL dengan allowlist (http/https saja).' },
+    { id: 'cmd-injection', kategori: 'Command Injection', skor: 50,
+      pola: /(;\s*|\|\|\s*|&&\s*|\|\s*)(rm|cat|ls|whoami|id|curl|wget|nc|bash|sh|powershell|cmd)\b/i,
+      jelas: 'Pemisah perintah shell diikuti perintah sistem.',
+      mitigasi: 'Hindari shell; panggil proses dengan daftar argumen terpisah dan allowlist.' },
+    { id: 'cmd-substitusi', kategori: 'Command Injection', skor: 45,
+      pola: /(\$\([^)]*\)|`[^`]+`)/,
+      jelas: 'Substitusi perintah shell $(...) atau backtick.',
+      mitigasi: 'Jangan meneruskan input ke shell; gunakan API tanpa shell.' },
+    { id: 'path-traversal', kategori: 'Path Traversal', skor: 45,
+      pola: /(\.\.[\/\\]){2,}|\/etc\/passwd|windows[\/\\]system32/i,
+      jelas: 'Urutan ../ berulang atau path berkas sistem untuk keluar dari folder yang diizinkan.',
+      mitigasi: 'Normalisasi path lalu pastikan hasil akhirnya tetap di dalam folder dasar (allowlist).' },
+    { id: 'ssrf-metadata', kategori: 'SSRF', skor: 50,
+      pola: /(169\.254\.169\.254|metadata\.google\.internal|localhost\s*:\s*(22|2375|3306|5432|6379|8080|9200)\b)/i,
+      jelas: 'Alamat metadata cloud / layanan internal yang sering jadi target SSRF.',
+      mitigasi: 'Allowlist host tujuan, blokir rentang IP privat/link-local, dan matikan redirect ke internal.' },
+    { id: 'xxe', kategori: 'XXE', skor: 50,
+      pola: /<!ENTITY[^>]*\b(SYSTEM|PUBLIC)\b/i,
+      jelas: 'Entitas eksternal XML (XXE) untuk membaca berkas lokal atau SSRF.',
+      mitigasi: 'Matikan DTD/entitas eksternal pada parser XML.' },
+    { id: 'nosql', kategori: 'NoSQL Injection', skor: 40,
+      pola: /\$(where|ne|gt|gte|lt|lte|regex|exists)\b/,
+      jelas: 'Operator query NoSQL ($where, $ne, dst.) disisipkan lewat input.',
+      mitigasi: 'Validasi tipe input (string murni) dan jangan meneruskan objek JSON mentah ke query.' },
+    { id: 'format-string', kategori: 'Format String', skor: 35,
+      pola: /(%n|%x\s*%x|%s\s*%s|%[0-9]+\$n)/,
+      jelas: 'Penanda format %n/%x berulang yang pada bahasa C dapat membaca/menulis memori.',
+      mitigasi: 'Selalu pakai string format tetap; input hanya sebagai argumen, bukan format.' },
+    { id: 'null-byte', kategori: 'Null Byte Injection', skor: 40,
+      pola: /(%00|\\x00|\\0(?![0-9]))/,
+      jelas: 'Byte nol untuk memotong string pada lapisan yang memakai string gaya C.',
+      mitigasi: 'Tolak byte nol pada validasi input dan gunakan API yang sadar panjang string.' },
+    { id: 'shellcode', kategori: 'Buffer Overflow / Shellcode', skor: 45,
+      pola: /(\\x90){4,}|(\\x[0-9a-f]{2}){16,}/i,
+      jelas: 'Rangkaian byte \\x.. panjang / NOP sled yang khas pada shellcode.',
+      mitigasi: 'Batasi panjang input, gunakan bahasa/memory-safe API, aktifkan proteksi memori (NX/ASLR).' },
+    { id: 'alat-serang', kategori: 'Alat Serangan / Pemindaian', skor: 40,
+      pola: /\b(nmap|sqlmap|hydra|metasploit|msfconsole|nikto|dirbuster|gobuster)\b/i,
+      jelas: 'Nama alat pemindaian/serangan yang dikenal.',
+      mitigasi: 'Catat dan batasi laju (rate limit); pantau pola pemindaian pada log.' },
+    { id: 'flood', kategori: 'Flood / DoS Jaringan', skor: 40,
+      pola: /\b(hping3|slowloris|loic|hoic|syn\s*flood|udp\s*flood)\b/i,
+      jelas: 'Alat/teknik flood untuk membanjiri layanan.',
+      mitigasi: 'Rate limiting, batas koneksi bersamaan, dan mitigasi DDoS di lapisan jaringan.' },
+  ];
+
+  const ATTACK_EXAMPLES = [
+    ['SQL Injection — tautologi', "' OR '1'='1' --"],
+    ['SQL Injection — UNION', "1 UNION SELECT username, password FROM users"],
+    ['XSS — tag script', '<script>alert(document.cookie)<\/script>'],
+    ['XSS — event handler', '<img src=x onerror=alert(1)>'],
+    ['Command Injection', '127.0.0.1; cat /etc/passwd'],
+    ['Path Traversal', '../../../../etc/passwd'],
+    ['SSRF — metadata cloud', 'http://169.254.169.254/latest/meta-data/'],
+    ['XXE', '<!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]>'],
+    ['NoSQL Injection', '{"username": {"$ne": null}, "password": {"$ne": null}}'],
+    ['Payload tersamar (URL-encode)', '%3Cscript%3Ealert(1)%3C/script%3E'],
+    ['Alat pemindaian', 'nmap -sV --script vuln target'],
+  ];
+
+  // Kosongkan komentar // menjadi spasi agar posisi baris/kolom tidak bergeser.
+  function strip_comments(src) {
+    // // hanya dianggap komentar bila tidak menempel pada kata/titik dua,
+    // supaya URL seperti http://169.254.169.254/... tetap terpindai (SSRF)
+    // dan payload yang ditempel setelah nama tidak lolos begitu saja.
+    return src.replace(/(^|[^:\w])(\/\/[^\n]*)/g,
+      (_, pre, comment) => pre + ' '.repeat(comment.length));
+  }
+
+  function decode_once(text) {
+    let out = text;
+    out = out.replace(/&#x([0-9a-f]+);?/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)));
+    out = out.replace(/&#(\d+);?/g, (_, d) => String.fromCodePoint(parseInt(d, 10)));
+    out = out.replace(/\\x([0-9a-f]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16)));
+    out = out.replace(/\\u([0-9a-f]{4})/gi, (_, h) => String.fromCharCode(parseInt(h, 16)));
+    try { out = decodeURIComponent(out.replace(/\+/g, '%20')); } catch (e) { /* biarkan apa adanya */ }
+    return out;
+  }
+
+  function line_col(text, index) {
+    const before = text.slice(0, index);
+    const line = before.split('\n').length;
+    const col = index - before.lastIndexOf('\n');
+    return { line, col };
+  }
+
+  function scan_source(src, options) {
+    const ips = !options || options.ips !== false;
+    const clean = strip_comments(src);
+    const layers = [{ text: clean, label: 'asli' }];
+    let cur = clean;
+    for (let i = 1; i <= 2; i++) {
+      const dec = decode_once(cur);
+      if (dec === cur) break;
+      layers.push({ text: dec, label: `hasil dekode lapis ${i} (payload tersamar)` });
+      cur = dec;
+    }
+
+    const findings = [];
+    const seen = new Set();
+    for (const layer of layers) {
+      for (const rule of RULES) {
+        const m = rule.pola.exec(layer.text);
+        if (!m) continue;
+        const key = rule.id;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const pos = layer.label === 'asli' ? line_col(clean, m.index) : { line: '-', col: '-' };
+        findings.push({
+          id: rule.id, kategori: rule.kategori, skor: rule.skor,
+          cuplikan: m[0].slice(0, 80), line: pos.line, col: pos.col,
+          lapisan: layer.label, jelas: rule.jelas, mitigasi: rule.mitigasi,
+        });
+      }
+    }
+
+    // Input sangat besar: indikasi DoS / buffer overflow pada penerima.
+    const longest = src.split('\n').reduce((a, l) => Math.max(a, l.length), 0);
+    if (src.length > 10000 || longest > 1000) {
+      findings.push({
+        id: 'input-besar', kategori: 'Input Terlalu Besar (DoS)', skor: 35,
+        cuplikan: `${src.length} karakter, baris terpanjang ${longest} karakter`,
+        line: '-', col: '-', lapisan: 'asli',
+        jelas: 'Input jauh lebih besar dari program wajar untuk bahasa mini ini.',
+        mitigasi: 'Batasi ukuran input di pintu masuk dan tolak yang melebihi batas.',
+      });
+    }
+
+    const risk = Math.min(100, findings.reduce((a, f) => a + f.skor, 0));
+    const level = risk >= 70 ? 'KRITIS' : risk >= 40 ? 'TINGGI' : risk >= 20 ? 'SEDANG' : risk > 0 ? 'RENDAH' : 'AMAN';
+    const blocked = ips && risk >= 40;
+    const status = blocked ? 'DIBLOKIR' : findings.length ? 'PERINGATAN' : 'AMAN';
+    const detail = findings.length
+      ? `${findings.length} temuan, risiko ${risk}/100 (${level})${ips ? ', mode IPS' : ', mode IDS'}`
+      : '0 temuan, risiko 0/100';
+
+    const L = ['== PEMINDAIAN KEAMANAN (TAHAP 0) ==',
+      `Mode        : ${ips ? 'IPS (ancaman TINGGI/KRITIS memblokir kompilasi)' : 'IDS (hanya deteksi, kompilasi tetap jalan)'}`,
+      `Skor risiko : ${risk}/100 (${level})`,
+      `Temuan      : ${findings.length}`,
+      'Catatan     : komentar // tidak dipindai, karena komentar tidak dieksekusi bahasa ini;',
+      '              bentuk tersamar (%3C, &#60;, \\x3c, enkode ganda) didekode lalu dipindai ulang.',
+      ''];
+    if (!findings.length) {
+      L.push('[OK] Tidak ditemukan pola serangan yang dikenal.');
+    } else {
+      findings.forEach((f, i) => {
+        L.push(`${i + 1}. [${f.kategori}] skor ${f.skor} — baris ${f.line}, kolom ${f.col} (${f.lapisan})`);
+        L.push(`   Cuplikan  : ${f.cuplikan}`);
+        L.push(`   Maksud    : ${f.jelas}`);
+        L.push(`   Mitigasi  : ${f.mitigasi}`);
+      });
+      L.push('');
+      L.push(blocked
+        ? '[ERROR] Kompilasi DIBLOKIR (mode IPS). Hapus payload berbahaya, atau matikan mode IPS untuk hanya mendeteksi.'
+        : '[PERINGATAN] Pola mencurigakan terdeteksi, tetapi kompilasi diteruskan (mode IDS / risiko di bawah ambang blokir).');
+    }
+    L.push('', 'Batasan: deteksi berbasis signature hanya mengenali pola yang dikenal dan dapat');
+    L.push('menghasilkan alarm palsu; ini alat edukasi, bukan pengganti validasi input sebenarnya.');
+
+    return { findings, risk, level, blocked, status, detail, text: L.join('\n'), ips };
+  }
+
+  // Pecah input menjadi token kasar untuk tab "Pecahan Payload".
+  const PAYLOAD_TOKEN_RE = /('[^']*'|"[^"]*")|(<\/?[a-zA-Z][^>]*>)|(\.\.[\/\\])|(%[0-9a-fA-F]{2}|&#\d+;?|\\x[0-9a-fA-F]{2})|(\b(?:union|select|or|and|drop|delete|insert|update|script|onerror|onload|javascript|nmap|sqlmap)\b)|(\$\w+)|([;|&`$]+)|(\d+(?:\.\d+)?)|([A-Za-z_][A-Za-z_0-9]*)|(\S)/gi;
+  const PAYLOAD_KINDS = ['STRING', 'TAG_HTML', 'PATH_TRAVERSAL', 'TERENKODE', 'KATA_KUNCI_SERANGAN',
+    'OPERATOR_NOSQL', 'PEMISAH_PERINTAH', 'ANGKA', 'KATA', 'SIMBOL'];
+  const SUSPICIOUS = new Set(['TAG_HTML', 'PATH_TRAVERSAL', 'TERENKODE', 'KATA_KUNCI_SERANGAN',
+    'OPERATOR_NOSQL', 'PEMISAH_PERINTAH']);
+
+  function tokenize_payload(src) {
+    const clean = strip_comments(src);
+    const tokens = [];
+    let m;
+    PAYLOAD_TOKEN_RE.lastIndex = 0;
+    while ((m = PAYLOAD_TOKEN_RE.exec(clean)) !== null && tokens.length < 200) {
+      const idx = m.slice(1).findIndex(g => g !== undefined);
+      const kind = PAYLOAD_KINDS[idx] || 'SIMBOL';
+      tokens.push({ kind, value: m[0], suspicious: SUSPICIOUS.has(kind) });
+    }
+    const L = ['== PECAHAN PAYLOAD ==',
+      'Input dipecah menjadi token kasar; token bertanda [!] adalah bagian yang',
+      'menyerupai komponen serangan. Komentar // dikosongkan sebelum pemecahan.', '',
+      `${'No'.padEnd(5)}${'Jenis'.padEnd(22)}Token`, '-'.repeat(60)];
+    if (!tokens.length) L.push('(tidak ada token — input kosong atau hanya komentar)');
+    tokens.forEach((t, i) => {
+      L.push(`${String(i + 1).padEnd(5)}${(t.kind + (t.suspicious ? ' [!]' : '')).padEnd(22)}${t.value}`);
+    });
+    return { tokens, text: L.join('\n') };
+  }
+
+  // Orkestrasi: pindai dulu, lalu kompilasi dengan hasil pindai terlampir.
+  function compile_full(src, options, compiler) {
+    const scan = scan_source(src, options);
+    const result = compiler.compile_source(src, scan);
+    result.payload = tokenize_payload(src);
+    result.texts['payload'] = result.payload.text;
+    return result;
+  }
+
+  // Uji otomatis mandiri (tidak bergantung berkas referensi eksternal).
+  function run_self_tests(compiler) {
+    const tests = [];
+    const check = (name, cond) => tests.push({ name, pass: !!cond });
+
+    for (const [name, code] of compiler.EXAMPLES) {
+      const r = compile_full(code, { ips: true }, compiler);
+      const expectFail = name.startsWith('Kesalahan');
+      const ok = expectFail
+        ? Object.values(r.status).includes('GAGAL')
+        : r.status.target === 'BERHASIL' && r.texts.summary.includes('SAMA');
+      check(`Contoh "${name}" ${expectFail ? 'terdeteksi gagal di tahap yang tepat' : 'lolos 6 tahap, output simulasi sama'}`, ok);
+    }
+
+    const cse = compile_full(
+      'int n;\nint p = n * 2 + 1;\nint q = n * 2 + 1;\nint r = (p + q) * 1 + 0;\nprint(r);\nprint(p + 0);\n',
+      { ips: true }, compiler);
+    check('Optimizer CSE + strength reduction: 13 -> 6 instruksi', cse.detail.opt === '13 -> 6 instruksi');
+    check('Nilai akhir variabel pengguna dipertahankan (p, q, r tetap di-assign)',
+      /p = t1 \+ 1/.test(cse.texts.opt) && /q = p/.test(cse.texts.opt) && /r = p \+ q/.test(cse.texts.opt));
+    check('Peringatan variabel belum diinisialisasi hanya muncul sekali',
+      (cse.texts.sem.match(/digunakan sebelum diberi nilai/g) || []).length === 1);
+
+    const comment = compile_full("// contoh payload: ' OR 1=1 --\nint a = 5;\nprint(a);\n", { ips: true }, compiler);
+    check('Payload di dalam komentar tidak memblokir (tanpa alarm palsu)',
+      comment.status.security === 'AMAN' && comment.status.target === 'BERHASIL');
+
+    for (const [name, payload] of ATTACK_EXAMPLES) {
+      const r = compile_full(payload, { ips: true }, compiler);
+      check(`Serangan terdeteksi & diblokir (IPS): ${name}`, r.scan.findings.length > 0 && r.scan.blocked);
+    }
+    const ids = compile_full("' OR '1'='1' --", { ips: false }, compiler);
+    check('Mode IDS mendeteksi tanpa memblokir', ids.scan.findings.length > 0 && !ids.scan.blocked);
+
+    const big = compile_full('int a = 1;\n' + 'x'.repeat(11000), { ips: true }, compiler);
+    check('Input terlalu besar terdeteksi', big.scan.findings.some(f => f.id === 'input-besar'));
+
+    const passed = tests.filter(t => t.pass).length;
+    const L = ['== UJI OTOMATIS MANDIRI ==',
+      'Seluruh pengujian berjalan di dalam berkas ini, tanpa berkas referensi eksternal.', ''];
+    tests.forEach((t, i) => L.push(`${String(i + 1).padStart(3)}. [${t.pass ? 'LULUS' : 'GAGAL'}] ${t.name}`));
+    L.push('', `Total: ${passed}/${tests.length} lulus.`);
+    return { tests, passed, total: tests.length, text: L.join('\n') };
+  }
+
+  const api = { RULES, ATTACK_EXAMPLES, scan_source, tokenize_payload, compile_full, run_self_tests, strip_comments };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.SecurityMini = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+// ui.js — antarmuka compiler terpadu (digabung ke satu berkas HTML saat build).
+(function () {
+  'use strict';
+  const compiler = window.CompilerMini;
+  const security = window.SecurityMini;
+  const TABS = [['summary', 'Ringkasan'], ['security', '0. Keamanan'], ['payload', 'Pecahan Payload'],
+    ['lex', '1. Token'], ['parse', '2. Sintaks'], ['sem', '3. Semantik'], ['tac', '4. Kode Antara'],
+    ['opt', '5. Optimasi'], ['target', '6. Kode Target'], ['tests', 'Uji Otomatis'],
+    ['log', 'Log Audit'], ['about', 'Tentang']];
+
+  const $ = id => document.getElementById(id);
+  const editor = $('editor'), output = $('output'), tabsEl = $('tabs'), banner = $('banner');
+  const exampleSel = $('example'), attackSel = $('attack');
+  let result = null, activeTab = 'summary', testText = '(belum dijalankan — klik tombol Uji Otomatis)';
+  let lastMs = 0;
+
+  compiler.EXAMPLES.forEach(([name], i) => {
+    const o = document.createElement('option');
+    o.value = i; o.textContent = name; exampleSel.appendChild(o);
+  });
+  security.ATTACK_EXAMPLES.forEach(([name], i) => {
+    const o = document.createElement('option');
+    o.value = i; o.textContent = name; attackSel.appendChild(o);
+  });
+
+  const ABOUT = [
+    'Tentang program',
+    '',
+    'Program ini adalah compiler mini untuk bahasa sederhana. Isi editor',
+    'diperiksa dulu dari pola serangan, setelah itu baru masuk ke tahap',
+    'kompilasi: analisis leksikal, parsing, analisis semantik, kode antara,',
+    'optimasi, dan kode target. Hasil tiap tahap bisa dilihat di tab masing-masing.',
+    '',
+    'Di bagian optimasi dipakai constant folding, penyederhanaan aljabar,',
+    'CSE, strength reduction, dan penghapusan kode yang tidak terpakai.',
+    'Nilai akhir variabel tetap dipertahankan, jadi yang dihapus hanya',
+    'variabel sementara dan penugasan yang tertimpa sebelum dibaca.',
+    'Hasil sebelum dan sesudah optimasi juga dibandingkan lewat simulator',
+    'kode antara untuk memastikan keluarannya tidak berubah.',
+    '',
+    'Catatan:',
+    '- Bahasa yang didukung masih terbatas: int, float, penugasan, print,',
+    '  operator + - * /, tanda kurung, dan komentar //. Belum ada if,',
+    '  perulangan, fungsi, dan string.',
+    '- Pemeriksaan keamanan memakai pola yang sudah ditentukan (signature).',
+    '  Serangan dengan bentuk yang berbeda bisa saja tidak terdeteksi, dan',
+    '  sebaliknya program biasa juga bisa ikut terdeteksi. Komentar tidak',
+    '  diperiksa karena memang tidak dijalankan.',
+    '- Kode target yang dihasilkan masih untuk mesin hipotetis dengan',
+    '  register R1, bukan assembly prosesor sebenarnya.',
+    '',
+    'Program ini pengembangan dari compiler yang saya buat sebelumnya.',
+    'Ide pemeriksaan keamanan di tahap awal saya dapat setelah membandingkan',
+    'dengan program Nawfal Krisna, lalu saya buat ulang menyesuaikan',
+    'compiler ini.',
+  ].join('\n');
+
+  function loadLog() {
+    try { return JSON.parse(localStorage.getItem('compilerTerpaduLog') || '[]'); }
+    catch (e) { return []; }
+  }
+  function saveLog(entries) {
+    try { localStorage.setItem('compilerTerpaduLog', JSON.stringify(entries.slice(-100))); } catch (e) { /* abaikan */ }
+  }
+  function logText() {
+    const entries = loadLog();
+    if (!entries.length) return '== LOG AUDIT ==\n\n(belum ada catatan)';
+    return ['== LOG AUDIT ==', 'Tersimpan lokal di browser ini (maks. 100 catatan terakhir).', '']
+      .concat(entries.map(e => `${e.waktu} | mode ${e.mode} | risiko ${e.risiko}/100 | ${e.status} | ${e.cuplikan}`))
+      .join('\n');
+  }
+
+  function statusClass(key) {
+    if (!result) return '';
+    const st = result.status[key];
+    if (st === 'BERHASIL' || st === 'AMAN') return 'ok';
+    if (st === 'GAGAL' || st === 'DIBLOKIR') return 'fail';
+    if (st === 'PERINGATAN') return 'warn';
+    return 'skip';
+  }
+
+  function renderTabs() {
+    tabsEl.innerHTML = '';
+    for (const [key, name] of TABS) {
+      const b = document.createElement('button');
+      b.className = 'tab' + (key === activeTab ? ' active' : '');
+      b.textContent = name;
+      const dot = document.createElement('span');
+      dot.className = 'dot ' + statusClass(key);
+      b.appendChild(dot);
+      b.onclick = () => { activeTab = key; renderTabs(); renderOutput(); };
+      tabsEl.appendChild(b);
+    }
+  }
+
+  function renderOutput() {
+    if (activeTab === 'about') { output.textContent = ABOUT; return; }
+    if (activeTab === 'tests') { output.textContent = testText; return; }
+    if (activeTab === 'log') { output.textContent = logText(); return; }
+    if (!result) { output.textContent = '(belum dikompilasi)'; return; }
+    output.textContent = result.texts[activeTab] || '(kosong)';
+  }
+
+  function renderStats() {
+    const lines = editor.value.split('\n').length;
+    $('stat-editor').textContent = `${lines} baris, ${editor.value.length} karakter`;
+    if (!result) { $('stat-result').textContent = ''; banner.hidden = true; return; }
+    const scan = result.scan;
+    $('stat-result').textContent =
+      `risiko ${scan.risk}/100 (${scan.level}) • token ${result.n_tokens} • optimasi ${result.detail.opt} • ${lastMs.toFixed(1)} ms`;
+    banner.hidden = false;
+    if (scan.blocked) {
+      banner.className = 'banner danger';
+      banner.textContent = `Input diblokir (mode IPS). Ditemukan ${scan.findings.length} pola serangan, skor risiko ${scan.risk}/100.`;
+    } else if (scan.findings.length) {
+      banner.className = 'banner warn';
+      banner.textContent = `Ada ${scan.findings.length} pola yang mencurigakan (skor risiko ${scan.risk}/100), tetapi kompilasi tetap dijalankan.`;
+    } else if (result.status.target === 'BERHASIL') {
+      banner.className = 'banner ok';
+      banner.textContent = 'Tidak ada temuan keamanan. Kompilasi selesai.';
+    } else {
+      banner.className = 'banner warn';
+      banner.textContent = 'Tidak ada temuan keamanan, tetapi programnya masih ada kesalahan.';
+    }
+  }
+
+  function compile(recordLog, showSummary) {
+    if (showSummary) activeTab = 'summary';
+    const t0 = performance.now();
+    result = security.compile_full(editor.value, { ips: $('ips').checked }, compiler);
+    lastMs = performance.now() - t0;
+    if (recordLog !== false) {
+      const entries = loadLog();
+      entries.push({
+        waktu: new Date().toLocaleString('id-ID'),
+        mode: $('ips').checked ? 'IPS' : 'IDS',
+        risiko: result.scan.risk,
+        status: result.scan.status,
+        cuplikan: (editor.value.split('\n').find(l => l.trim()) || '(kosong)').trim().slice(0, 60),
+      });
+      saveLog(entries);
+    }
+    renderTabs(); renderOutput(); renderStats();
+  }
+
+  function download(name, text) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  exampleSel.onchange = () => { editor.value = compiler.EXAMPLES[Number(exampleSel.value)][1]; activeTab = 'summary'; compile(); };
+  attackSel.onchange = () => {
+    if (attackSel.value === '') return;
+    editor.value = security.ATTACK_EXAMPLES[Number(attackSel.value)][1];
+    activeTab = 'security'; compile();
+  };
+  $('compile').onclick = () => compile(true, true);
+  $('clear').onclick = () => { editor.value = ''; result = null; renderTabs(); renderOutput(); renderStats(); editor.focus(); };
+  $('ips').onchange = () => compile(false);
+  $('tests-btn').onclick = () => {
+    const t = security.run_self_tests(compiler);
+    testText = t.text; activeTab = 'tests'; renderTabs(); renderOutput();
+  };
+  $('report').onclick = () => {
+    if (!result) compile(false);
+    const parts = ['# Laporan Compiler Terpadu — Teknik Kompilasi', '',
+      '## Kode sumber', '```', editor.value, '```', ''];
+    for (const [key, name] of TABS) {
+      if (['tests', 'log', 'about'].includes(key)) continue;
+      parts.push(`## ${name}`, '```', result.texts[key] || '', '```', '');
+    }
+    parts.push('## Uji otomatis', '```', testText, '```', '');
+    download('laporan-compiler-terpadu.md', parts.join('\n'));
+  };
+  $('copy').onclick = async () => {
+    try { await navigator.clipboard.writeText(output.textContent); $('copy').textContent = 'Tersalin'; }
+    catch (e) { $('copy').textContent = 'Gagal menyalin'; }
+    setTimeout(() => { $('copy').textContent = 'Salin Hasil'; }, 1500);
+  };
+  $('clear-log').onclick = () => { saveLog([]); if (activeTab === 'log') renderOutput(); };
+  $('theme').onclick = () => {
+    const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem('compilerTerpaduTheme', next); } catch (e) { /* abaikan */ }
+  };
+
+  let debounce = null;
+  editor.addEventListener('input', () => {
+    renderStats();
+    if (!$('realtime').checked) return;
+    clearTimeout(debounce);
+    debounce = setTimeout(() => compile(false), 400);
+  });
+  editor.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); compile(true, true); }
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      const s = editor.selectionStart;
+      editor.setRangeText('  ', s, editor.selectionEnd, 'end');
+    }
+  });
+
+  try {
+    const theme = localStorage.getItem('compilerTerpaduTheme');
+    if (theme) document.documentElement.dataset.theme = theme;
+  } catch (e) { /* abaikan */ }
+
+  editor.value = compiler.EXAMPLES[4][1]; // contoh CSE & strength reduction
+  exampleSel.value = '4';
+  compile(false);
+})();
+
+</script>
 </body>
 </html>

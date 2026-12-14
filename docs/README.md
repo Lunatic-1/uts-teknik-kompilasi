@@ -1,36 +1,32 @@
-# Compiler Mini — Versi Web (UTS Teknik Kompilasi)
+# Lab Teknik Kompilasi
 
-Port JavaScript dari `app.py` (Tkinter) agar bisa di-hosting di **GitHub Pages**.
-Seluruh kompilasi berjalan di browser — tanpa server, tanpa database.
+Compiler mini untuk bahasa sederhana, dijalankan di browser.
+Program ini pengembangan dari `app.py` di repo ini.
 
-## Isi
+Sebelum dikompilasi, input diperiksa dulu dari pola serangan
+(SQL injection, XSS, command injection, dan lain-lain). Kalau mode IPS
+aktif, input yang berisiko tinggi tidak diteruskan ke tahap kompilasi.
 
-- `index.html` — halaman utama
-- `style.css` — tema gelap (sama seperti tema "Gelap" di `app.py`)
-- `compiler.js` — mesin kompilasi: lexer, parser recursive descent, analisis
-  semantik, three-address code, optimizer, kode target, simulator TAC
-- `app.js` — logika UI (tab tahap, contoh, tombol Kompilasi/Bersih)
-- `test.js` — uji otomatis (Node.js) yang membandingkan hasil JS dengan `app.py`
+Tahap kompilasinya: analisis leksikal, parsing, analisis semantik,
+kode antara (TAC), optimasi, dan kode target. Di bagian optimasi ada
+constant folding, CSE, strength reduction, dan penghapusan kode yang
+tidak terpakai.
 
-## Data dummy
+## Cara menjalankan
 
-7 contoh program bawaan (sama seperti `EXAMPLES` di `app.py`) sudah dimuat
-sebagai pilihan di dropdown. Pengguna juga bisa mengetik kode sendiri di editor.
+Buka `index.html` di browser, atau lewat GitHub Pages repo ini.
+Tidak perlu server dan tidak perlu install apa-apa, karena semua
+kode (HTML, CSS, JavaScript) ada di satu berkas `index.html`.
 
-## Verifikasi
+File `compiler.js`, `app.js`, dan `style.css` adalah versi web
+sebelumnya dan sudah tidak dipakai oleh `index.html` yang sekarang.
 
-`node test.js` membandingkan hasil kompilasi JS dengan Python untuk ketujuh
-contoh + 1 program sampel + 3 kasus tepi: **171 pemeriksaan, 0 perbedaan**
-(teks tiap tahap, status, dan detail identik dengan versi desktop).
+## Catatan
 
-## Jalankan lokal
-
-Buka `index.html` langsung di browser (klik dua kali) — tidak perlu server.
-
-## Deploy ke GitHub Pages
-
-1. Salin keempat file (`index.html`, `style.css`, `compiler.js`, `app.js`)
-   ke repo `uts-teknik-kompilasi` (root, atau folder `docs/`).
-2. Di GitHub: **Settings → Pages → Build and deployment → Deploy from a branch**,
-   pilih branch `main` dan folder `/` (atau `/docs` kalau pakai folder docs).
-3. Tunggu ~1 menit, buka `https://lunatic-1.github.io/uts-teknik-kompilasi/`.
+Bahasa yang didukung masih terbatas: `int`, `float`, penugasan,
+`print(...)`, operator `+ - * /`, tanda kurung, dan komentar `//`.
+Pemeriksaan keamanannya memakai pola yang sudah ditentukan
+(signature), jadi hanya untuk pembelajaran, bukan untuk sistem
+sebenarnya. Ide pemeriksaan keamanan di tahap awal saya dapat setelah
+membandingkan dengan program Nawfal Krisna, lalu saya buat ulang
+menyesuaikan compiler ini.
